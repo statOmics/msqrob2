@@ -52,10 +52,12 @@ jobs:
       fail-fast: false
       matrix:
         config:
-          - { os: ubuntu-latest, r: 'devel', bioc: 'devel', cont: "bioconductor/bioconductor_docker:devel", rspm: "https://packagemanager.rstudio.com/cran/__linux__/jammy/latest" }
-          ## Bioconductor devel is built for R release (4.6), not R-devel
-          - { os: macOS-latest, r: '4.6', bioc: 'devel'}
-          - { os: windows-latest, r: '4.6', bioc: 'devel'}
+          ## Branch RELEASE_3_24: Bioconductor 3.24 on R 4.6, the versions of
+          ## this release (https://bioconductor.org/config.yaml). The devel
+          ## branch has its own matrix with Bioconductor devel.
+          - { os: ubuntu-latest, r: '4.6', bioc: '3.24', cont: "bioconductor/bioconductor_docker:RELEASE_3_24", rspm: "https://packagemanager.rstudio.com/cran/__linux__/jammy/latest" }
+          - { os: macOS-latest, r: '4.6', bioc: '3.24'}
+          - { os: windows-latest, r: '4.6', bioc: '3.24'}
           ## Check https://github.com/r-lib/actions/tree/master/examples
           ## for examples using the http-user-agent
     env:
