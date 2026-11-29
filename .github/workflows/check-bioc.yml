@@ -52,10 +52,15 @@ jobs:
       fail-fast: false
       matrix:
         config:
+          ## Branch devel: Bioconductor devel. After the autumn release (e.g.
+          ## Bioc 3.25 from November 2026) Bioconductor devel is built for
+          ## R-devel; after the spring release for R release. Check
+          ## https://bioconductor.org/config.yaml (r_version_associated_with_devel)
+          ## and update r below at every Bioconductor release. The release
+          ## branch (RELEASE_3_xx) has its own matrix with the fixed versions.
           - { os: ubuntu-latest, r: 'devel', bioc: 'devel', cont: "bioconductor/bioconductor_docker:devel", rspm: "https://packagemanager.rstudio.com/cran/__linux__/jammy/latest" }
-          ## Bioconductor devel is built for R release (4.6), not R-devel
-          - { os: macOS-latest, r: '4.6', bioc: 'devel'}
-          - { os: windows-latest, r: '4.6', bioc: 'devel'}
+          - { os: macOS-latest, r: 'devel', bioc: 'devel'}
+          - { os: windows-latest, r: 'devel', bioc: 'devel'}
           ## Check https://github.com/r-lib/actions/tree/master/examples
           ## for examples using the http-user-agent
     env:
