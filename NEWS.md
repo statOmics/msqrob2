@@ -1,3 +1,21 @@
+# msqrob2 1.23.1
+
+## Bug fixes
+
+- `getContrast()`, `varContrast()` and hence `hypothesisTest()`: a contrast
+  with a non-zero weight on a coefficient that was dropped from the fit (NA,
+  e.g. a condition not observed for a protein) is `NA` again for models
+  without a nonestimability basis, such as models fitted with
+  msqrob2 < 1.21.1 and reloaded, or `StatModel` objects built by other
+  code. In msqrob2 1.22.0 the dropped coefficient was taken as 0, which
+  gave a finite but wrong log fold change and standard error. `varContrast()` is
+  `NA` instead of 0 for models without a posterior variance.
+- `msqrobLmer(trend = "count")` with unnamed `counts`: a factor
+  `featureGroups` with unused levels (e.g. after filtering) or with `NA`
+  no longer gives an error or misassigned counts. Unnamed counts are
+  matched in the order in which the feature groups first occur, as
+  documented; named counts need no value for unused levels.
+
 # msqrob2 1.21
 
 Changes since Bioconductor 3.23 (msqrob2 1.20).
