@@ -43,29 +43,37 @@ setMethod(
         if (all(is.na(coefs))) return(out)
         coefsSub <- coefs[rownames(L)]
         ## coefficients dropped from a rank-deficient fit count as 0; contrasts
-        ## that involve non-estimable functions are set to NA below
+        ## for which that matters are set to NA below
         coefsSub[is.na(coefsSub)] <- 0
         hlp <- try(t(L) %*% coefsSub, silent = TRUE)
         if (!is(hlp, "try-error")) out[] <- hlp
-        ## contrasts that involve names that are no parameters of the model
-        out[.involves_unknown(L, names(coefs)), ] <- NA_real_
-        nb <- object@params$nonest.basis
-        if (!is.null(nb) && ncol(nb) > 0L) {
-            L_full <- matrix(0, nrow = nrow(nb), ncol = ncol(L),
-                             dimnames = list(rownames(nb), colnames(L)))
-            shared <- intersect(rownames(L), rownames(nb))
-            L_full[shared, ] <- L[shared, , drop = FALSE]
-            out[!apply(L_full, 2, estimability::is.estble, nb = nb), ] <- NA_real_
-        }
+        out[.na_contrasts(L, coefs, object@params$nonest.basis), ] <- NA_real_
         return(out)
     }
 )
 
-## Which contrasts (columns of L) put a non-zero weight on a name that is not
-## a parameter of the model (e.g. a typo), so that they cannot be computed.
-.involves_unknown <- function(L, paramNames) {
-    unknown <- !rownames(L) %in% paramNames
-    colSums(L[unknown, , drop = FALSE] != 0) > 0
+## Which contrasts (columns of L) cannot be computed, given the named
+## coefficients of the model (NA for coefficients dropped from a rank-deficient
+## fit) and its nonestimability basis nb (rows named by parameter):
+## - contrasts with a non-zero weight on a name that is not a parameter of the
+##   model (e.g. a typo);
+## - contrasts with a non-zero weight on a dropped coefficient that nb does not
+##   cover, e.g. models without nb (saved by msqrob2 < 1.21.1, or built by
+##   other code): there a dropped coefficient cannot be treated as 0;
+## - contrasts that are not estimable according to nb.
+.na_contrasts <- function(L, coefs, nb) {
+    dropped   <- names(coefs)[is.na(coefs)]
+    uncovered <- !rownames(L) %in% names(coefs) |
+        (rownames(L) %in% dropped & !rownames(L) %in% rownames(nb))
+    out <- colSums(L[uncovered, , drop = FALSE] != 0) > 0
+    if (!is.null(nb) && ncol(nb) > 0L) {
+        L_full <- matrix(0, nrow = nrow(nb), ncol = ncol(L),
+                         dimnames = list(rownames(nb), colnames(L)))
+        shared <- intersect(rownames(L), rownames(nb))
+        L_full[shared, ] <- L[shared, , drop = FALSE]
+        out <- out | !apply(L_full, 2, estimability::is.estble, nb = nb)
+    }
+    out
 }
 
 #' @rdname statModelMethods
@@ -77,9 +85,10 @@ setMethod(
         if (!is(L, "matrix")) L <- as.matrix(L)
         out <- matrix(NA, ncol(L), ncol(L))
         rownames(out) <- colnames(out) <- colnames(L)
-        if (all(is.na(getVcovUnscaled(object)))) return(out)   # failed fit
-        vcovTmp <- getVcovUnscaled(object) * object@varPosterior
-        unknown <- .involves_unknown(L, rownames(vcovTmp))
+        vcovUnsc <- getVcovUnscaled(object)
+        ## failed fit, or no posterior variance (the NA must not become 0 below)
+        if (all(is.na(vcovUnsc)) || is.na(object@varPosterior)) return(out)
+        vcovTmp <- vcovUnsc * object@varPosterior
         known   <- rownames(L) %in% rownames(vcovTmp)
         hlp <- try({
             vcovSub <- vcovTmp[rownames(L)[known], rownames(L)[known], drop = FALSE]
@@ -87,18 +96,11 @@ setMethod(
             t(L[known, , drop = FALSE]) %*% vcovSub %*% L[known, , drop = FALSE]
         }, silent = TRUE)
         if (!is(hlp, "try-error")) out[] <- hlp
-        out[unknown, ] <- NA_real_
-        out[, unknown] <- NA_real_
-        nb <- object@params$nonest.basis
-        if (!is.null(nb) && ncol(nb) > 0L) {
-            L_full <- matrix(0, nrow = nrow(nb), ncol = ncol(L),
-                             dimnames = list(rownames(nb), colnames(L)))
-            shared <- intersect(rownames(L), rownames(nb))
-            L_full[shared, ] <- L[shared, , drop = FALSE]
-            non_estble <- !apply(L_full, 2, estimability::is.estble, nb = nb)
-            out[non_estble, ] <- NA_real_
-            out[, non_estble] <- NA_real_
-        }
+        ## coefficients dropped from the fit have NA (co)variances
+        coefs <- stats::setNames(diag(vcovUnsc), rownames(vcovUnsc))
+        na_contr <- .na_contrasts(L, coefs, object@params$nonest.basis)
+        out[na_contr, ] <- NA_real_
+        out[, na_contr] <- NA_real_
         return(out)
     }
 )
