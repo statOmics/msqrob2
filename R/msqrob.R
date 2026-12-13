@@ -349,17 +349,31 @@ msqrobLmer <- function(y,
     ## Priority: user-supplied counts > inferred from featureGroups > none.
     if (trend == "count") {
         if (!is.null(counts)) {
-            ## unnamed counts are in the order of the feature groups in y;
-            ## the models (and y) are sorted by name, so match by name
+            ## feature groups with at least one feature, in order of first
+            ## occurrence; y also holds a (feature-less) element per unused
+            ## factor level, and split() drops features without a group (NA)
+            groups <- unique(as.character(featureGroups[!is.na(featureGroups)]))
+            ## unnamed counts are in the order in which the feature groups
+            ## first occur; the models (and y) follow the sorted names or the
+            ## factor levels, so match by name
             if (is.null(names(counts))) {
-                if (length(counts) != length(y))
+                if (length(counts) != length(groups))
                     stop("counts must have one value per feature group (",
-                         length(y), "), or be named by feature group.")
-                names(counts) <- unique(featureGroups)
+                         length(groups), "), in the order in which the ",
+                         "feature groups first occur, or be named by ",
+                         "feature group.")
+                names(counts) <- groups
             }
-            counts <- counts[names(y)]
-            if (anyNA(names(counts)))
-                stop("counts are missing for some feature groups.")
+            missingGroups <- setdiff(groups, names(counts))
+            if (length(missingGroups))
+                stop("counts are missing for ", length(missingGroups),
+                     " feature group(s), e.g. ",
+                     paste(missingGroups[seq_len(min(3L, length(missingGroups)))],
+                           collapse = ", "), ".")
+            counts <- stats::setNames(counts[names(y)], names(y))
+            ## unused factor levels have no features, as in the counts
+            ## inferred from featureGroups below
+            counts[!names(y) %in% groups] <- 0
             .check_counts(counts, names(y))
         } else {
             pep_counts <- vapply(y, nrow, integer(1))

@@ -816,6 +816,49 @@ test_that("msqrobLmer trend = 'count' matches unnamed counts in row order when r
         "one value per feature group")
 })
 
+test_that("msqrobLmer trend = 'count' takes unnamed counts for factor feature groups with unused levels", {
+    d <- .make_trend_pep_data()
+    m_ref <- msqrobLmer(d$y, ~condition + (1 | subject), data = d$coldata,
+                        featureGroups = d$groups, robust = FALSE,
+                        trend = "count", counts = d$n_pep)
+    ## e.g. after filtering: a level without features
+    groups_fac <- factor(d$groups, levels = c(unique(d$groups), "unused"))
+    ## unnamed counts in the order in which the proteins first occur, which
+    ## is not the (sorted) order of the models
+    m_fac <- msqrobLmer(d$y, ~condition + (1 | subject), data = d$coldata,
+                        featureGroups = groups_fac, robust = FALSE,
+                        trend = "count", counts = unname(d$n_pep))
+    ## models in factor-level order: squeezeVar equal up to rounding
+    expect_equal(m_fac[names(m_ref)], m_ref)
+    expect_identical(getModel(m_fac[["unused"]])$coefficients, NA)
+    ## named counts need no count for the unused level either
+    m_named <- msqrobLmer(d$y, ~condition + (1 | subject), data = d$coldata,
+                          featureGroups = groups_fac, robust = FALSE,
+                          trend = "count", counts = rev(d$n_pep))
+    expect_identical(m_named, m_fac)
+    expect_error(
+        msqrobLmer(d$y, ~condition + (1 | subject), data = d$coldata,
+                   featureGroups = groups_fac, trend = "count",
+                   counts = d$n_pep[-2]),
+        "counts are missing for 1 feature group\\(s\\), e.g. prot2")
+})
+
+test_that("msqrobLmer trend = 'count' takes unnamed counts when features have no feature group", {
+    d <- .make_trend_pep_data()
+    ## first feature of a protein with more than one feature: no group (NA)
+    idx <- match(names(d$n_pep)[d$n_pep > 1][1], d$groups)
+    groups_na <- d$groups
+    groups_na[idx] <- NA
+    m_ref <- msqrobLmer(d$y[-idx, ], ~condition + (1 | subject),
+                        data = d$coldata, featureGroups = d$groups[-idx],
+                        robust = FALSE, trend = "count",
+                        counts = unname(d$n_pep))
+    m_na <- msqrobLmer(d$y, ~condition + (1 | subject), data = d$coldata,
+                       featureGroups = groups_na, robust = FALSE,
+                       trend = "count", counts = unname(d$n_pep))
+    expect_identical(m_na, m_ref)
+})
+
 test_that("msqrob ridge=TRUE trend = 'count' links .n to the right rows", {
     d <- .make_ridge_data(n_feat = 12)
     counts <- setNames(c(1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233), rownames(d$y))
